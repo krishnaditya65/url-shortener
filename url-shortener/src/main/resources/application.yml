@@ -1,0 +1,94 @@
+spring:
+  application:
+    name: url-shortener
+  data:
+    cassandra:
+      contact-points: ${CASSANDRA_CONTACT_POINTS:localhost:9042}
+      local-datacenter: ${CASSANDRA_LOCAL_DATACENTER:datacenter1}
+      keyspace-name: ${CASSANDRA_KEYSPACE_NAME:url_shortener}
+      username: ${CASSANDRA_USERNAME:cassandra}
+      password: ${CASSANDRA_PASSWORD:cassandra}
+      schema-action: none
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  health:
+    cassandra:
+      enabled: false
+    redis:
+      enabled: false
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      redisCache:
+        sliding-window-type: count-based
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+      redisCounter:
+        sliding-window-type: count-based
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+      redisRateLimiter:
+        sliding-window-type: count-based
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+      cassandraDatabase:
+        sliding-window-type: count-based
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{correlationId:-no-correlation-id}] %logger{40} - %msg%n"
+
+app:
+  short-code-generation:
+    counter-batch-size: 1000
+    base62-short-code-length: 6
+  short-url:
+    base-url: ${SHORT_URL_BASE_URL:http://localhost:8080}
+  rate-limiting:
+    max-requests-per-minute-per-client-ip: 60
+  caching:
+    url-mapping-time-to-live: 2h
+  expiration-cleanup:
+    cleanup-interval: PT1H
+    distributed-lock-time-to-live: PT10M
+  security:
+    api-key-header: X-API-Key
+    bootstrap-admin-api-key: ${BOOTSTRAP_ADMIN_API_KEY:dev-admin-key-change-me}
+  click-analytics:
+    flush-interval: PT15S
+    initial-flush-delay: PT30S
+    max-codes-per-flush: 500
+    daily-buffer-time-to-live: PT48H
+    last-accessed-buffer-time-to-live: PT168H
+  url-management:
+    max-bulk-items: 50
+    stats-history-days: 30
+  qr-codes:
+    default-size: 256
+    min-size: 64
+    max-size: 1024

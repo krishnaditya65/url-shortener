@@ -1,0 +1,58 @@
+services:
+  cassandra:
+    image: cassandra:5.0
+    container_name: url-shortener-cassandra
+    environment:
+      - CASSANDRA_CLUSTER_NAME=url-shortener-cluster
+      - CASSANDRA_DC=datacenter1
+      - CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch
+    ports:
+      - "9042:9042"
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT cluster_name FROM system.local'"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+    mem_limit: 900m
+
+  cassandra-init:
+    image: cassandra:5.0
+    container_name: url-shortener-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    volumes:
+      - ./src/main/resources/schema.cql:/schema.cql:ro
+      - ./src/main/resources/cassandra-init.sh:/cassandra-init.sh:ro
+    entrypoint: ["bash", "/cassandra-init.sh"]
+    environment:
+      - CASSANDRA_HOST=cassandra
+      - CASSANDRA_PORT=9042
+    mem_limit: 256m
+
+  redis:
+    image: redis:7-alpine
+    container_name: url-shortener-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 128m
+
+  url-shortener-app:
+    build: .
+    container_name: url-shortener-app
+    depends_on:
+      cassandra-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SHORT_URL_BASE_URL=http://localhost:8080
+    ports:
+      - "8080:8080"
+    mem_limit: 512m
